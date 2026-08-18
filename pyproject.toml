@@ -1,0 +1,61 @@
+[project]
+name = "langgraph-production-starter"
+version = "0.1.0"
+description = "Скелет production-сервиса на FastAPI + LangGraph + PostgreSQL"
+requires-python = ">=3.12"
+
+# ── Зависимости ─────────────────────────────────────────────────────────────
+# Списка версий здесь нет намеренно: он живёт в deploy/requirements.txt и
+# deploy/requirements-dev.txt — тех же файлах, из которых собирается образ.
+# Один источник правды и для `pip install -e ".[dev]"`, и для docker build.
+dynamic = ["dependencies", "optional-dependencies"]
+
+[project.scripts]
+app = "app.cli:cli"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+# ── Сборка ──────────────────────────────────────────────────────────────────
+[tool.setuptools.dynamic]
+dependencies = { file = ["deploy/requirements.txt"] }
+optional-dependencies.dev = { file = ["deploy/requirements-dev.txt"] }
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.setuptools.package-data]
+# Системный промпт лежит рядом с кодом графа — он должен попасть в пакет.
+"*" = ["*.md"]
+
+# ── Тулинг ──────────────────────────────────────────────────────────────────
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]  # кириллица в комментариях/строках
+
+[tool.ruff.lint.per-file-ignores]
+"app/api/*.py" = ["B008"]   # Depends() в дефолтах аргументов — идиома FastAPI
+"app/deps.py" = ["B008"]
+"tests/*.py" = ["B008"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["app"]
+check_untyped_defs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+filterwarnings = ["ignore::DeprecationWarning"]
+markers = ["integration: требует поднятого PostgreSQL и запущенного API"]

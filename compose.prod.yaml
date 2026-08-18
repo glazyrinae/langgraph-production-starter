@@ -1,0 +1,29 @@
+# Продакшен: образ target=prod (из compose.yaml), без монтирования кода,
+# без reload, порт только на localhost.
+services:
+  api:
+    environment:
+      ENV: prod
+      DEBUG: "false"
+    command:
+      - uvicorn
+      - app.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --workers
+      - "${UVICORN_WORKERS:-2}"
+    # Наружу сервис отдаёт reverse proxy. Здесь публикуем только на loopback,
+    # чтобы можно было проверить руками с самого хоста.
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: ${API_MEMORY_LIMIT:-1g}
+
+  postgres:
+    restart: unless-stopped
+    # Порт наружу не публикуем: доступ только из сети compose.

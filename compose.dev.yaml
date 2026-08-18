@@ -1,0 +1,41 @@
+# Разработка: dev-образ, рабочая копия примонтирована, автоперезагрузка, порты наружу.
+services:
+  api:
+    build:
+      target: dev
+    command:
+      - uvicorn
+      - app.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --reload
+      # Смотрим только за кодом: без этого watchfiles обходит весь /srv.
+      - --reload-dir
+      - /srv/app
+    environment:
+      ENV: dev
+      DEBUG: "true"
+      # uid хоста своего домашнего каталога в образе не имеет.
+      HOME: /tmp
+    # Правки на хосте видны в контейнере сразу — uvicorn перезапускает воркер сам,
+    # пересобирать и перезапускать сервис не нужно.
+    volumes:
+      - ./app:/srv/app
+      - ./alembic:/srv/alembic
+      - ./tests:/srv/tests
+      - ./alembic.ini:/srv/alembic.ini:ro
+      - ./pyproject.toml:/srv/pyproject.toml:ro
+    # От имени хостового пользователя: иначе `make revision` не сможет записать
+    # новую миграцию в примонтированный alembic/versions.
+    user: "${UID:-1000}:${GID:-1000}"
+    ports:
+      - "${API_PORT:-8000}:8000"
+    restart: "no"
+
+  postgres:
+    # Наружу — чтобы ходить psql/DBeaver с хоста.
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    restart: "no"

@@ -1,0 +1,52 @@
+# Базовый набор сервисов. Сам по себе не запускается —
+# всегда с оверлеем: compose.dev.yaml или compose.prod.yaml (см. Makefile).
+name: langgraph-starter
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      # Оверлей compose.dev.yaml переключает на target: dev.
+      target: prod
+      # Если хост сидит за VPN с MTU < 1500, сборка виснет на скачивании
+      # с PyPI: у сети buildkit MTU 1500, большие ответы не проходят.
+      # Лечится сборкой в сети хоста: BUILD_NETWORK=host make build
+      network: ${BUILD_NETWORK:-default}
+    env_file:
+      # Необязателен: без .env поднимется на значениях по умолчанию.
+      - path: .env
+        required: false
+    environment:
+      # Внутри сети compose хост БД всегда "postgres" — перекрываем значение из .env.
+      DB__DSN: postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-app}@postgres:5432/${POSTGRES_DB:-app}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-app}
+      POSTGRES_DB: ${POSTGRES_DB:-app}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-app} -d ${POSTGRES_DB:-app}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
